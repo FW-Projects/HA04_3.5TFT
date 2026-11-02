@@ -25,6 +25,25 @@ void ec11_handle(void)
 	air_analyze_result = EC11_Analyze(&air_ec11, air_scan_result);
 	air_ec11_get_event(air_analyze_result);
 	air_handle();
+	
+	if(temp_analyze_result != EC11_ANALYZE_NO_ACTION ||
+	   air_analyze_result != EC11_ANALYZE_NO_ACTION)
+	{
+	    sFWHA01_t.ec11_setting_flag = true;
+		sFWHA01_t.ec11_setting_time = 0;
+	}
+	
+	if(sFWHA01_t.ec11_setting_flag)
+	{
+	    sFWHA01_t.ec11_setting_time++;
+		if(sFWHA01_t.ec11_setting_time>=250)
+		{
+		    sFWHA01_t.ec11_setting_flag = false;
+		    sFWHA01_t.ec11_setting_time = 0;
+		}
+	}
+	
+	
 }
 
 void air_ec11_get_event(EC11_AnalyzeResult state_air)
@@ -1034,11 +1053,6 @@ void ec11_event_handle(void)
 			sFWHA01_t.last_run_mode = RESET_VALUE;
 		}
 		actual_temp_refesh_time = 0x00;
-		if(sFWHA01_t.handle_error_state != HANDLE_OK)
-		{
-			sFWHA01_t.last_handle_error_state = RESET_VALUE;
-//			sFWHA01_t.system_parameter.last_actual_temp = 0x00;
-		}
 //		sFWHA01_t.general_parameter.set_temp_time = SET_TEMP_SHOW_TIMES;
 		if(sFWHA01_t.run_mode == Cold_Mode)
 		{
@@ -1130,7 +1144,7 @@ void ec11_event_handle(void)
 		
 		else if (sFWHA01_t.page == SELECT_SET_SUPPORT_PAGE_CN)
         {
-			sFWHA01_t.page = SET_SUPPORT_PAGE_CN;
+			sFWHA01_t.page = SET_SUPPORT_PAGE_CN_HA05;
         }
 		
 		else if(sFWHA01_t.page == SET_RUN_PAGE_CN)

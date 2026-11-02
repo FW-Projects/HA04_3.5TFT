@@ -11,6 +11,18 @@ static void get_handle_error_state(HA01_Handle *this);
 //static voidtrol(HA01_Handle *this);
 static void relay_control(HA01_Handle *this);
 
+//int8_t off_set_buff[41] = {22, 21, 21, 21, 21, 21, 21, 21, 20, 20,
+//						// 100
+//                           21, 21, 21, 20, 19, 19, 19, 19, 18, 17,
+//						// 200
+//                           17, 16, 16, 15, 14, 13, 12, 11, 11, 8,
+//						// 300
+//                           9, 9, 8, 12, 15, 17, 21, 24, 26, 28,
+//						// 400
+//						   33
+//						// 500
+//                          };
+
 int8_t off_set_buff[41] = {37, 34, 32, 30, 28, 25, 24, 23, 22, 21,
 						// 100
                            20, 18, 16, 15, 14, 13, 11, 9, 7, 5,
@@ -22,6 +34,10 @@ int8_t off_set_buff[41] = {37, 34, 32, 30, 28, 25, 24, 23, 22, 21,
 						   -19
 						// 500
                           };
+
+
+
+
 
 int8_t wind_set_20_buff[41] = {22 - 10, 21 - 10, 21 - 10, 21 - 10, 21 - 10, 21 - 10, 21 - 10, 21 - 10, 20 - 10, 20 - 10,
                                21 - 10, 21 - 10, 21 - 10, 20 - 10, 19 - 10, 19 - 10, 19 - 10, 19 - 10, 18 - 10, 17 - 10,
@@ -37,6 +53,7 @@ void output_handle(void)
     get_handle_work_state(&sFWHA01_t);
 	get_handle_error_state(&sFWHA01_t);
 	fan_control(&sFWHA01_t);
+ //    fan_control(&sFWHA01_t);
 }
 
 static void get_handle_position(HA01_Handle *this)
@@ -176,7 +193,7 @@ static void get_handle_error_state(HA01_Handle *this)
 			{
 				this->system_parameter.error_time++;
 				
-				if(this->system_parameter.error_time > ERROR_TIME * 2)
+				if(this->system_parameter.error_time > ERROR_TIME*2 )
 				{
 					this->handle_error_state = HANDLE_FAN_ERROR;
 					this->system_parameter.error_time = 0x00;
@@ -191,13 +208,27 @@ static void get_handle_error_state(HA01_Handle *this)
 					(this->handle_position == IN_POSSITION && this->sleep_state== SLEEP_CLOSE))
 			{
 				if (this->system_parameter.actual_temp >= MAX_ACTUAL_TEMP ||
-						(this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP) ||
+						this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP ||
 						this->system_parameter.actual_air < MIN_ACTUAL_AIR)
 				{
 					this->system_parameter.error_time++;
 
+					
+					/* 5 * 200  = 1000ms */
+					if (this->system_parameter.error_time > ERROR_TIME*2 )
+					{
+						if (this->system_parameter.actual_air < MIN_ACTUAL_AIR)
+						{
+							this->handle_error_state = HANDLE_FAN_ERROR;
+							this->system_parameter.error_time = 0;
+							get_step = 1;
+							break;
+						}
+
+					}
+
 					/* 5 * 200 / 2 = 500ms */
-					if (this->system_parameter.error_time > ERROR_TIME / 2)
+					if (this->system_parameter.error_time > ERROR_TIME)
 					{
 						if (this->system_parameter.actual_temp >= MAX_ACTUAL_TEMP)
 						{
@@ -207,23 +238,15 @@ static void get_handle_error_state(HA01_Handle *this)
 							break;
 						}
 					}
-
-					/* 5 * 200  = 1000ms */
-//					if (this->system_parameter.error_time > ERROR_TIME * 2)
-					if (this->system_parameter.error_time > ERROR_TIME * 4)
+					
+					/* 5 * 200 / 2 = 500ms */
+					if (this->system_parameter.error_time > ERROR_TIME *4)
 					{
-						if (this->system_parameter.actual_air < MIN_ACTUAL_AIR)
+						if (this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP)
 						{
-							this->handle_error_state = HANDLE_FAN_ERROR;
-							this->system_parameter.error_time = 0;
-							get_step = 1;
-							break;
-						}
-						else if (this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP)
-						{
-							if(this->system_parameter.set_temp < 150 )
+							if(this->system_parameter.set_temp < 150)
 							{
-								if((this->system_parameter.actual_temp + this->system_parameter.temp_linear_data) <= MIN_ACTUAL_TEMP)
+								if (this->system_parameter.actual_temp + this->system_parameter.temp_linear_data<= MIN_ACTUAL_TEMP)
 								{
 									this->handle_error_state = HANDLE_LOW_TEMP_ERR;
 									this->system_parameter.error_time = 0;
@@ -233,7 +256,7 @@ static void get_handle_error_state(HA01_Handle *this)
 							}
 							else
 							{
-								if(this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP)
+								if (this->system_parameter.actual_temp <= MIN_ACTUAL_TEMP)
 								{
 									this->handle_error_state = HANDLE_LOW_TEMP_ERR;
 									this->system_parameter.error_time = 0;
@@ -244,6 +267,9 @@ static void get_handle_error_state(HA01_Handle *this)
 							
 						}
 					}
+
+
+					
 				}
 				else
 				{
@@ -295,7 +321,7 @@ static void get_handle_error_state(HA01_Handle *this)
 			if (this->Work_handle_state == HANDLE_SLEEP)
 			{
 				/* keep fan output until the temp below 60 */
-				if (this->system_parameter.actual_temp >= 60 && this->system_parameter.actual_temp < 70)
+				if (this->system_parameter.actual_temp >= 40)
 				{
 					if (fan_run_flag == false)
 					{
@@ -369,7 +395,7 @@ static void get_handle_error_state(HA01_Handle *this)
     case 1:
         /* open fan output with max set val */
 //        tmr_channel_value_set(TMR2, TMR_SELECT_CHANNEL_2, MAX_SET_AIR * 0.56 + 30);
-		tmr_channel_value_set(TMR2, TMR_SELECT_CHANNEL_2, MAX_SET_AIR * 0.875 + 30);
+		 tmr_channel_value_set(TMR2, TMR_SELECT_CHANNEL_2, MAX_SET_AIR * 0.875 + 30);
         if (this->handle_error_state == HANDLE_OK)
         {
             control_step = 0;
@@ -513,7 +539,7 @@ void pwm_control(HA01_Handle *this)
 	
 	this->system_parameter.actual_temp = move_average_filter(&handle_temp) >> 2;
 	
-	temp = this->system_parameter.actual_temp- this->system_parameter.cal_data + this->system_parameter.temp_linear_data;
+	temp = this->system_parameter.actual_temp - this->system_parameter.cal_data + this->system_parameter.temp_linear_data;
 	
 	if(sFWHA01_t.run_mode == Cold_Mode)
 	{

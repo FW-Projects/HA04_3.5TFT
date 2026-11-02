@@ -810,7 +810,7 @@ void show_cal_temp(void)
 void show_curve(HA01_Handle *this)
 {
     static bool first_in = false;
-    static uint8_t bar_value = 0;
+    static int8_t bar_value = 0;
     static uint8_t air_value = 0;
 	static uint16_t display_air = 0;
     if (this->page == CURVE_PAGE)
@@ -827,6 +827,7 @@ void show_curve(HA01_Handle *this)
                                : sFWHA01_t.system_parameter.actual_temp;
 		if(display_temp < sFWHA01_t.system_parameter.cpu_temp)
 			display_temp = sFWHA01_t.system_parameter.cpu_temp;
+		
 		if(this->handle_position == IN_POSSITION)
 		{
 			if(this->sleep_state == SLEEP_CLOSE)
@@ -853,8 +854,7 @@ void show_curve(HA01_Handle *this)
 		}
 //		if(this->Work_handle_state == HANDLE_SLEEP || this->system_parameter.actual_air < 30)
 //		{
-////			display_air = this->system_parameter.actual_air;
-//			display_air = 0;
+//			display_air = this->system_parameter.actual_air;
 //		}
 //		else
 //		{
@@ -869,9 +869,9 @@ void show_curve(HA01_Handle *this)
 		{
         LCD_Show_Curve(18, 40, 376, 250, display_temp, display_air,
                        this->system_parameter.temp_buff, this->system_parameter.air_buff);
+        
 		}
-        LCD_Show_Grid(18, 40, 376, 250, 0x840f, this->temp_unit);
-
+		LCD_Show_Grid(18, 40, 376, 250, 0x840f, this->temp_unit);
         return;
     }
     else if (this->page == WORK_PAGE)
@@ -890,6 +890,8 @@ void show_curve(HA01_Handle *this)
 					bar_value = sFWHA01_t.system_parameter.set_temp * 0.2;
 				else
 					bar_value = (sFWHA01_t.system_parameter.set_temp_f_display- 122) * 0.108;
+				
+				
 			}
 			else
 			{
@@ -897,10 +899,36 @@ void show_curve(HA01_Handle *this)
 					bar_value = (sFWHA01_t.run_mode == Power_Mode)
 								? (sFWHA01_t.system_parameter.actual_temp - POWER_TEMP) * 0.2
 								: sFWHA01_t.system_parameter.actual_temp * 0.2;
-				else // FAHRENHEIT
-					bar_value = (sFWHA01_t.run_mode == Power_Mode)
+				else// FAHRENHEIT
+				{
+				    bar_value = (sFWHA01_t.run_mode == Power_Mode)
 								? (sFWHA01_t.system_parameter.actual_temp_f_display - 122) * 0.108
 								: sFWHA01_t.system_parameter.actual_temp_f_display * 0.108;
+				}					
+					
+				if(bar_value<=sFWHA01_t.system_parameter.cpu_temp)
+					
+				bar_value = sFWHA01_t.system_parameter.cpu_temp;
+				
+//							if(sFWHA01_t.temp_unit == FAHRENHEIT)
+//							{
+//								sFWHA01_t.system_parameter.actual_temp_f_display = 9 * sFWHA01_t.system_parameter.actual_temp / 5 + 32;
+//								disp_actual = sFWHA01_t.system_parameter.actual_temp_f_display  - 122  + cal + (9 * (sFWHA01_t.system_parameter.temp_linear_data) / 5 + 32);
+//								if(disp_actual < sFWHA01_t.system_parameter.cpu_temp_f)
+//									disp_actual = sFWHA01_t.system_parameter.cpu_temp_f;
+//							}
+//							else
+//							{
+//								disp_actual = sFWHA01_t.system_parameter.actual_temp  - POWER_TEMP + cal + sFWHA01_t.system_parameter.temp_linear_data;
+//								if(disp_actual < sFWHA01_t.system_parameter.cpu_temp)
+//									disp_actual = sFWHA01_t.system_parameter.cpu_temp;
+//							}
+//				
+				
+				
+				
+				
+				
 			}
 
             DrawProgressBar(26, 90, 39, 256, 15, 15, bar_value, 0xfca0, 0x18a3, TEMP_BAR_ICON);
@@ -1127,9 +1155,9 @@ static void show_temp(void)
 				{
 					if(sFWHA01_t.handle_error_state == HANDLE_OK)
 					{
-						int cal = (sFWHA01_t.temp_unit == FAHRENHEIT && sFWHA01_t.system_parameter.cal_data != 0) ?
-						  9 * sFWHA01_t.system_parameter.cal_data / 5 + 32 :
-						  -sFWHA01_t.system_parameter.cal_data;
+						int cal = (sFWHA01_t.temp_unit == FAHRENHEIT) ?
+						  9 * (sFWHA01_t.system_parameter.cal_data) / 5 + 32 :
+						  - sFWHA01_t.system_parameter.cal_data;
 						if(sFWHA01_t.run_mode == Power_Mode)
 						{
 							if(sFWHA01_t.temp_unit == FAHRENHEIT)
@@ -1221,7 +1249,7 @@ static void show_temp(void)
 			show_step++;
 		break;
 		case 1:
-			if(sFWHA01_t.general_parameter.set_wind_time != 0x00 && sFWHA01_t.handle_error_state == HANDLE_OK)
+			if(sFWHA01_t.general_parameter.set_wind_time != 0x00)
 			{
 				 if (sFWHA01_t.page == CURVE_PAGE)
 					sFWHA01_t.general_parameter.set_wind_time = (sFWHA01_t.general_parameter.set_wind_time > 25) ?
@@ -1267,7 +1295,7 @@ static void show_temp(void)
 				}
 				else
 				{
-					if ((sFWHA01_t.system_parameter.last_air_data_actual != sFWHA01_t.system_parameter.air_data || sFWHA01_t.system_parameter.last_sleep_air_data != sFWHA01_t.system_parameter.sleep_air_data) 
+					if ((sFWHA01_t.system_parameter.last_air_data_actual != sFWHA01_t.system_parameter.air_data || sFWHA01_t.system_parameter.last_sleep_air_data != sFWHA01_t.system_parameter.sleep_air_data)
 						&& sFWHA01_t.handle_error_state == HANDLE_OK)
 					{
 						first_in = true;
